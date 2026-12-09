@@ -1,179 +1,87 @@
 'use strict';
 
-/**
- * navbar toggle
- */
+// The legacy pages are mounted client-side by Next.js. Expose an explicit,
+// repeatable initializer instead of assuming DOMContentLoaded has not fired.
+(function () {
+  let activeCleanup = null;
 
-const overlay = document.querySelector("[data-overlay]");
-const navOpenBtn = document.querySelector("[data-nav-open-btn]");
-const navbar = document.querySelector("[data-navbar]");
-const navCloseBtn = document.querySelector("[data-nav-close-btn]");
-const navLinks = document.querySelectorAll("[data-nav-link]");
+  window.initializeClickTour = function initializeClickTour() {
+    if (activeCleanup) activeCleanup();
+    const controller = new AbortController();
+    const { signal } = controller;
+    const on = (element, event, handler) => element?.addEventListener(event, handler, { signal });
+    const overlay = document.querySelector('[data-overlay]');
+    const navbar = document.querySelector('[data-navbar]');
+    const toggleNav = () => {
+      navbar?.classList.toggle('active');
+      overlay?.classList.toggle('active');
+    };
 
-const navElemArr = [navOpenBtn, navCloseBtn, overlay];
+    document.querySelectorAll('[data-nav-open-btn], [data-nav-close-btn], [data-nav-link]').forEach((el) => on(el, 'click', toggleNav));
 
-const navToggleEvent = function (elem) {
-  for (let i = 0; i < elem.length; i++) {
-    elem[i].addEventListener("click", function () {
-      navbar.classList.toggle("active");
-      overlay.classList.toggle("active");
+    const header = document.querySelector('[data-header]');
+    const goTop = document.querySelector('[data-go-top]');
+    const updateScroll = () => {
+      const active = window.scrollY >= 200;
+      header?.classList.toggle('active', active);
+      goTop?.classList.toggle('active', active);
+    };
+    on(window, 'scroll', updateScroll);
+    updateScroll();
+
+    const home = document.querySelector('.home');
+    on(document.querySelector('#form-open'), 'click', () => home?.classList.add('show'));
+    on(document.querySelector('.form_close'), 'click', () => home?.classList.remove('show'));
+    const formContainer = document.querySelector('.form_container');
+    on(document.querySelector('#signup'), 'click', (event) => { event.preventDefault(); formContainer?.classList.add('active'); });
+    on(document.querySelector('#login'), 'click', (event) => { event.preventDefault(); formContainer?.classList.remove('active'); });
+    document.querySelectorAll('.pw_hide').forEach((icon) => on(icon, 'click', () => {
+      const input = icon.parentElement?.querySelector('input');
+      if (!input) return;
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }));
+
+    const bookingForm = document.querySelector('#bookingFormPopup');
+    const popup = document.querySelector('.popup');
+    window.openBookingFormPopup = () => { if (bookingForm) bookingForm.style.display = 'block'; };
+    window.closeBookingFormPopup = () => { if (bookingForm) bookingForm.style.display = 'none'; };
+    window.closePopup = () => popup?.classList.remove('active');
+    on(window, 'click', (event) => { if (event.target === bookingForm) window.closeBookingFormPopup(); });
+    on(document.querySelector('#reservationForm'), 'submit', (event) => {
+      event.preventDefault();
+      const value = (selector) => document.querySelector(selector)?.value?.trim();
+      const name = value('#fullName');
+      const people = value('#placeNumber');
+      const email = value('#email');
+      const userName = document.querySelector('#userName');
+      const numberOfPeople = document.querySelector('#numberOfPeople');
+      const userEmail = document.querySelector('#userEmail');
+      if (!name || !people || !email || !userName || !numberOfPeople || !userEmail || !bookingForm || !popup) return;
+      userName.textContent = name;
+      numberOfPeople.textContent = people;
+      userEmail.textContent = email;
+      bookingForm.style.display = 'none';
+      popup.classList.add('active');
     });
-  }
-}
+    on(document.querySelector('.popup .close-btn'), 'click', () => popup?.classList.remove('active'));
 
-navToggleEvent(navElemArr);
-navToggleEvent(navLinks);
+    document.querySelectorAll('.nav-tabs li a').forEach((tab) => on(tab, 'click', (event) => {
+      event.preventDefault();
+      document.querySelectorAll('.nav-tabs li, .tab-pane').forEach((el) => el.classList.remove('active'));
+      tab.parentElement?.classList.add('active');
+      const target = tab.getAttribute('href');
+      if (target?.startsWith('#')) document.querySelector(target)?.classList.add('active');
+    }));
 
-
-
-/**
- * header sticky & go to top
- */
-
-const header = document.querySelector("[data-header]");
-const goTopBtn = document.querySelector("[data-go-top]");
-
-window.addEventListener("scroll", function () {
-
-  if (window.scrollY >= 200) {
-    header.classList.add("active");
-    goTopBtn.classList.add("active");
-  } else {
-    header.classList.remove("active");
-    goTopBtn.classList.remove("active");
-  }
-
-});
-
-document.addEventListener("DOMContentLoaded", () => {
-  const formOpenBtn = document.querySelector("#form-open"),
-    home = document.querySelector(".home"),
-    formContainer = document.querySelector(".form_container"),
-    formCloseBtn = document.querySelector(".form_close"),
-    signupBtn = document.querySelector("#signup"),
-    loginBtn = document.querySelector("#login"),
-    pwShowHide = document.querySelectorAll(".pw_hide");
-
-  if (formOpenBtn) {
-    formOpenBtn.addEventListener("click", () => home.classList.add("show"));
-  }
-
-  if (formCloseBtn) {
-    formCloseBtn.addEventListener("click", () => home.classList.remove("show"));
-  }
-
-  pwShowHide.forEach((icon) => {
-    icon.addEventListener("click", () => {
-      const getPwInput = icon.parentElement.querySelector("input");
-      if (getPwInput.type === "password") {
-        getPwInput.type = "text";
-        icon.classList.replace("uil-eye-slash", "uil-eye");
-      } else {
-        getPwInput.type = "password";
-        icon.classList.replace("uil-eye", "uil-eye-slash");
-      }
-    });
-  });
-
-  if (signupBtn) {
-    signupBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      formContainer.classList.add("active");
-    });
-  }
-
-  if (loginBtn) {
-    loginBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      formContainer.classList.remove("active");
-    });
-  }
-});
-
-// Function to open the booking form popup
-function openBookingFormPopup() {
-  document.getElementById("bookingFormPopup").style.display = "block";
-}
-
-// Function to close the booking form popup
-function closeBookingFormPopup() {
-  document.getElementById("bookingFormPopup").style.display = "none";
-}
-
-// Event listener to close the form when clicking outside of it
-window.addEventListener("click", function (event) {
-  if (event.target == document.getElementById("bookingFormPopup")) {
-      closeBookingFormPopup();
-  }
-});
-
-
-  document.querySelector("#reservationForm").addEventListener("submit", function(event){
-      event.preventDefault(); // Prevent form from submitting
-
-      // Basic validation
-      var fullName = document.querySelector("#fullName").value;
-      var placeNumber = document.querySelector("#placeNumber").value;
-      var email = document.querySelector("#email").value;
-      var phone = document.querySelector("#phone").value;
-
-      if(fullName && placeNumber && email && phone) {
-          document.querySelector("#userName").innerText = fullName;
-          document.querySelector("#numberOfPeople").innerText = placeNumber;
-          document.querySelector("#userEmail").innerText = email;
-
-          document.querySelector("#bookingFormPopup").style.display = 'none';
-          document.querySelector(".popup").classList.add("active");
-      } else {
-          alert("Please fill in all fields.");
-      }
-  });
-
-  document.querySelector(".popup .close-btn").addEventListener("click", function(){
-      document.querySelector(".popup").classList.remove("active");
-  });
-
-  function closeBookingFormPopup() {
-      document.getElementById('bookingFormPopup').style.display = 'none';
-  }
-
-  function closePopup() {
-      document.querySelector(".popup").classList.remove("active");
-  }
-
-
-  document.addEventListener('DOMContentLoaded', function () {
-    var tabs = document.querySelectorAll('.nav-tabs li a');
-    var tabPanes = document.querySelectorAll('.tab-pane');
-
-    tabs.forEach(function (tab) {
-      tab.addEventListener('click', function (e) {
-        e.preventDefault();
-
-        tabs.forEach(function (tab) {
-          tab.parentElement.classList.remove('active');
-        });
-
-        tabPanes.forEach(function (pane) {
-          pane.classList.remove('active');
-        });
-
-        tab.parentElement.classList.add('active');
-        document.querySelector(tab.getAttribute('href')).classList.add('active');
+    const SwiperConstructor = window.Swiper;
+    if (SwiperConstructor && document.querySelector('.swiper-container')) {
+      new SwiperConstructor('.swiper-container', {
+        loop: true,
+        pagination: { el: '.swiper-pagination', clickable: true },
+        autoplay: { delay: 3000, disableOnInteraction: false },
       });
-    });
-  });
-
-
-  // Initialize Swiper
-  var swiper = new Swiper('.swiper-container', {
-    loop: true,
-    pagination: {
-      el: '.swiper-pagination',
-      clickable: true,
-    }, 
-    autoplay: {
-    delay: 3000, 
-     disableOnInteraction: false, 
-    },
-  });
+    }
+    activeCleanup = () => controller.abort();
+    return activeCleanup;
+  };
+})();
